@@ -53,6 +53,8 @@ flutter run --dart-define=COOP_WALLET_ID=<ID_COOP> \
   --dart-define=WALLET_API_KEY=<CLE_CAISSE>
 ```
 
+Un producteur doit avoir une identité vérifiée par la caisse avant de recevoir un paiement. Tant que ce n'est pas fait, la collecte passe en échec avec le motif renvoyé par l'API ; une fois la vérification faite, « Réessayer » la remet en file.
+
 Pour afficher des données de démonstration locales (deux producteurs et deux
 collectes en attente), ajoutez `--dart-define=DEMO_DATA=true`. Ces données sont
 créées une seule fois si le stockage local est vide ; le bouton Synchroniser
