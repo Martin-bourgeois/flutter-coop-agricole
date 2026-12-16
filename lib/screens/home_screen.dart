@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/collection.dart';
+import '../services/reconciliation.dart';
 import '../state/coop_state.dart';
 import 'collection_form.dart';
 import 'format.dart';
@@ -26,6 +28,43 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(report.summary)));
   }
 
+  void _showReconciliation() {
+    final csv = reconciliationCsv(
+      state.collections,
+      {for (final p in state.producers) p.id: p},
+    );
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rapprochement'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: SelectableText(csv, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: csv));
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Rapprochement copié dans le presse-papiers.')),
+                );
+              }
+            },
+            child: const Text('Copier'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _add() async {
     final page = _tab == 0 ? CollectionForm(state: state) : ProducerForm(state: state);
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -39,6 +78,11 @@ class _HomeScreenState extends State<HomeScreen> {
         appBar: AppBar(
           title: const Text('Coop Agricole'),
           actions: [
+            IconButton(
+              tooltip: 'Exporter le rapprochement',
+              onPressed: state.collections.isEmpty ? null : _showReconciliation,
+              icon: const Icon(Icons.table_view_outlined),
+            ),
             IconButton(
               tooltip: 'Synchroniser',
               onPressed: state.syncing ? null : _sync,

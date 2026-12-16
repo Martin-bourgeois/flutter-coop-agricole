@@ -11,6 +11,7 @@ void main() {
       expect(request.method, 'POST');
       expect(request.url.path, '/wallets');
       expect(request.headers['content-type'], contains('application/json'));
+      expect(request.headers['x-api-key'], 'cle-test');
       expect(jsonDecode(request.body), {
         'ownerName': 'Awa',
         'phone': '+2290197000002',
@@ -19,7 +20,8 @@ void main() {
     });
 
     final gateway =
-        HttpWalletGateway(baseUrl: 'http://localhost:3001', client: client);
+        HttpWalletGateway(
+            baseUrl: 'http://localhost:3001', apiKey: 'cle-test', client: client);
 
     expect(
         await gateway.createWallet(ownerName: 'Awa', phone: '+2290197000002'),
@@ -32,6 +34,7 @@ void main() {
       expect(request.method, 'POST');
       expect(request.url.path, '/transfers');
       expect(request.headers['idempotency-key'], 'collecte-abc');
+      expect(request.headers['x-api-key'], 'cle-test');
       expect(jsonDecode(request.body), {
         'fromWalletId': 'wallet-coop',
         'toWalletId': 'wallet-producer',
@@ -42,7 +45,8 @@ void main() {
     });
 
     final gateway =
-        HttpWalletGateway(baseUrl: 'http://localhost:3001', client: client);
+        HttpWalletGateway(
+            baseUrl: 'http://localhost:3001', apiKey: 'cle-test', client: client);
 
     expect(
       await gateway.transfer(
@@ -64,7 +68,8 @@ void main() {
         }),
         422));
     final gateway =
-        HttpWalletGateway(baseUrl: 'http://localhost:3001', client: client);
+        HttpWalletGateway(
+            baseUrl: 'http://localhost:3001', apiKey: 'cle-test', client: client);
 
     await expectLater(
       gateway.transfer(
@@ -78,6 +83,17 @@ void main() {
             .having((error) => error.statusCode, 'statusCode', 422)
             .having((error) => error.message, 'message', 'Solde insuffisant'),
       ),
+    );
+    client.close();
+  });
+
+  test('signale une clé API refusée par le serveur', () async {
+    final client = MockClient((_) async => http.Response(jsonEncode({'message': 'Unauthorized'}), 401));
+    final gateway = HttpWalletGateway(baseUrl: 'http://localhost:3001', apiKey: 'mauvaise', client: client);
+
+    await expectLater(
+      gateway.createWallet(ownerName: 'Awa', phone: '+2290197000002'),
+      throwsA(isA<WalletApiException>().having((e) => e.message, 'message', contains('WALLET_API_KEY'))),
     );
     client.close();
   });

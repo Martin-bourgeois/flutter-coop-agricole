@@ -10,6 +10,7 @@ import 'state/coop_state.dart';
 /// API_URL peut être remplacée avec --dart-define pour un appareil physique.
 const _apiUrlOverride = String.fromEnvironment('API_URL');
 const coopWalletId = String.fromEnvironment('COOP_WALLET_ID');
+const walletApiKey = String.fromEnvironment('WALLET_API_KEY');
 const _demoData = bool.fromEnvironment('DEMO_DATA');
 
 String get apiUrl {
@@ -24,13 +25,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = CoopState(
     store: SharedPrefsStore(),
-    gateway: HttpWalletGateway(baseUrl: apiUrl),
+    gateway: HttpWalletGateway(baseUrl: apiUrl, apiKey: walletApiKey),
     coopWalletId: coopWalletId,
   );
   await state.load();
   if (_demoData && state.producers.isEmpty && state.collections.isEmpty) {
     await seedDemoData(state);
   }
+  state.startAutoSync();
   runApp(CoopApp(state: state));
 }
 

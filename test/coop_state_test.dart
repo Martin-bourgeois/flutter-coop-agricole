@@ -5,6 +5,7 @@ import 'package:coop_agricole/services/local_store.dart';
 import 'package:coop_agricole/services/demo_seed.dart';
 import 'package:coop_agricole/services/wallet_gateway.dart';
 import 'package:coop_agricole/state/coop_state.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Faux serveur : simule l'API de portefeuille, y compris l'idempotence et les coupures réseau.
@@ -195,5 +196,38 @@ void main() {
 
     expect(restarted.producers.single.name, 'Awa');
     expect(restarted.collections.single.amount, 3000);
+  });
+
+  test('synchronise automatiquement après une coupure, sans payer deux fois', () {
+    fakeAsync((async) {
+      final store = MemoryStore();
+      final gateway = FakeGateway()..online = false;
+      final state = CoopState(store: store, gateway: gateway, coopWalletId: 'coop-wallet');
+
+      state.startAutoSync(interval: const Duration(seconds: 30));
+      expect(state.autoSyncActive, isTrue);
+
+      state.addProducer(name: 'Adjoa', village: 'Djougou', phone: '+2290197000003');
+      async.flushMicrotasks();
+      state.addCollection(producerId: state.producers.single.id, product: 'Maïs', quantityKg: 50, unitPrice: 200);
+      async.flushMicrotasks();
+      expect(state.hasPendingWork, isTrue);
+
+      // Le réseau est coupé : les tentatives échouent sans rien perdre
+      async.elapse(const Duration(seconds: 60));
+      async.flushMicrotasks();
+      expect(state.collections.single.status, PaymentStatus.pending);
+
+      // Le réseau revient : la collecte part toute seule au prochain tic
+      gateway.online = true;
+      async.elapse(const Duration(seconds: 30));
+      async.flushMicrotasks();
+      expect(state.collections.single.status, PaymentStatus.paid);
+      expect(gateway.paidTo.values.single, 10000);
+      expect(state.hasPendingWork, isFalse);
+
+      state.stopAutoSync();
+      expect(state.autoSyncActive, isFalse);
+    });
   });
 }

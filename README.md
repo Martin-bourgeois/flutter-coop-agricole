@@ -49,7 +49,8 @@ curl -X POST localhost:3001/wallets/<ID_COOP>/deposits -H 'Content-Type: applica
    et iOS Simulator, `10.0.2.2:3001` pour l'émulateur Android.
 
 ```bash
-flutter run --dart-define=COOP_WALLET_ID=<ID_COOP>
+flutter run --dart-define=COOP_WALLET_ID=<ID_COOP> \
+  --dart-define=WALLET_API_KEY=<CLE_CAISSE>
 ```
 
 Pour afficher des données de démonstration locales (deux producteurs et deux
@@ -62,7 +63,8 @@ Pour tester dans Chrome, l'API autorise l'origine de développement `localhost:8
 ```bash
 flutter run -d chrome --web-port=8080 \
   --dart-define=API_URL=http://localhost:3001 \
-  --dart-define=COOP_WALLET_ID=<ID_COOP>
+  --dart-define=COOP_WALLET_ID=<ID_COOP> \
+  --dart-define=WALLET_API_KEY=<CLE_CAISSE>
 ```
 
 Sur un téléphone physique, remplacez `API_URL` par l'adresse IP locale de votre
@@ -105,7 +107,8 @@ coopération approvisionné. Avec l'API démarrée et un simulateur iOS booté :
 flutter test integration_test/wallet_sync_test.dart \
   -d <ID_SIMULATEUR_IOS> \
   --dart-define=API_URL=http://localhost:3001 \
-  --dart-define=COOP_WALLET_ID=<ID_COOP>
+  --dart-define=COOP_WALLET_ID=<ID_COOP> \
+  --dart-define=WALLET_API_KEY=<CLE_CAISSE>
 ```
 
 Il crée un producteur, enregistre une collecte dans l'app, synchronise le

@@ -12,6 +12,8 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const _authHeaders = {'X-Api-Key': walletApiKey};
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -19,9 +21,10 @@ void main() {
       (tester) async {
     expect(apiUrl, isNotEmpty);
     expect(coopWalletId, isNotEmpty);
+    expect(walletApiKey, isNotEmpty);
 
     final coopResponse =
-        await http.get(Uri.parse('$apiUrl/wallets/$coopWalletId'));
+        await http.get(Uri.parse('$apiUrl/wallets/$coopWalletId'), headers: _authHeaders);
     expect(coopResponse.statusCode, 200);
     final balanceBefore = (jsonDecode(coopResponse.body)
         as Map<String, dynamic>)['balance'] as int;
@@ -29,7 +32,7 @@ void main() {
     await (await SharedPreferences.getInstance()).clear();
     final state = CoopState(
       store: SharedPrefsStore(),
-      gateway: HttpWalletGateway(baseUrl: apiUrl),
+      gateway: HttpWalletGateway(baseUrl: apiUrl, apiKey: walletApiKey),
       coopWalletId: coopWalletId,
     );
     await state.load();
@@ -78,7 +81,7 @@ void main() {
         state.producers.every((producer) => producer.walletId != null), isTrue);
 
     final coopAfter =
-        await http.get(Uri.parse('$apiUrl/wallets/$coopWalletId'));
+        await http.get(Uri.parse('$apiUrl/wallets/$coopWalletId'), headers: _authHeaders);
     expect(coopAfter.statusCode, 200);
     final totalPaid = state.collections
         .fold<int>(0, (total, collection) => total + collection.amount);
@@ -89,7 +92,7 @@ void main() {
 
     for (final producer in state.producers) {
       final response =
-          await http.get(Uri.parse('$apiUrl/wallets/${producer.walletId}'));
+          await http.get(Uri.parse('$apiUrl/wallets/${producer.walletId}'), headers: _authHeaders);
       expect(response.statusCode, 200);
       expect(
         (jsonDecode(response.body) as Map<String, dynamic>)['balance'],

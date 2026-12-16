@@ -30,9 +30,13 @@ abstract class WalletGateway {
 }
 
 class HttpWalletGateway implements WalletGateway {
-  HttpWalletGateway({required this.baseUrl, http.Client? client}) : _client = client ?? http.Client();
+  HttpWalletGateway({required this.baseUrl, required this.apiKey, http.Client? client})
+      : _client = client ?? http.Client();
 
   final String baseUrl;
+
+  /// Clé API de l'application (rôle treasurer côté API), envoyée dans X-Api-Key.
+  final String apiKey;
   final http.Client _client;
 
   static const _timeout = Duration(seconds: 15);
@@ -42,7 +46,7 @@ class HttpWalletGateway implements WalletGateway {
     final response = await _client
         .post(
           Uri.parse('$baseUrl/wallets'),
-          headers: {'Content-Type': 'application/json'},
+          headers: {'Content-Type': 'application/json', 'X-Api-Key': apiKey},
           body: jsonEncode({'ownerName': ownerName, 'phone': phone}),
         )
         .timeout(_timeout);
@@ -62,6 +66,7 @@ class HttpWalletGateway implements WalletGateway {
           Uri.parse('$baseUrl/transfers'),
           headers: {
             'Content-Type': 'application/json',
+            'X-Api-Key': apiKey,
             'Idempotency-Key': idempotencyKey,
           },
           body: jsonEncode({
@@ -79,6 +84,12 @@ class HttpWalletGateway implements WalletGateway {
     final body = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return body['id'] as String;
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw WalletApiException(
+        response.statusCode,
+        'Clé API refusée par le serveur : vérifiez WALLET_API_KEY.',
+      );
     }
     final message = body['message'];
     throw WalletApiException(

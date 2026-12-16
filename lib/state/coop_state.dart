@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -57,6 +58,7 @@ class CoopState extends ChangeNotifier {
   final String coopWalletId;
 
   final _random = Random();
+  Timer? _autoSyncTimer;
 
   List<Producer> producers = [];
   List<Collection> collections = [];
@@ -80,6 +82,31 @@ class CoopState extends ChangeNotifier {
       collections.where((c) => c.status != PaymentStatus.paid).toList();
 
   int get amountToPay => pendingCollections.fold(0, (sum, c) => sum + c.amount);
+
+  /// true tant qu'une collecte attend d'être envoyée (les échecs demandent une action humaine).
+  bool get hasPendingWork => collections.any((c) => c.status == PaymentStatus.pending);
+
+  bool get autoSyncActive => _autoSyncTimer != null;
+
+  /// Relance la synchronisation à intervalle régulier tant qu'il reste des collectes en attente.
+  /// Une saisie faite sans réseau part donc dès que la connexion revient, sans appui sur le bouton.
+  void startAutoSync({Duration interval = const Duration(seconds: 30)}) {
+    stopAutoSync();
+    _autoSyncTimer = Timer.periodic(interval, (_) {
+      if (hasPendingWork && !syncing) sync();
+    });
+  }
+
+  void stopAutoSync() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = null;
+  }
+
+  @override
+  void dispose() {
+    stopAutoSync();
+    super.dispose();
+  }
 
   int get amountPaid => collections
       .where((c) => c.status == PaymentStatus.paid)
