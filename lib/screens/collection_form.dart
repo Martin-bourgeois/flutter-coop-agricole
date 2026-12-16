@@ -63,7 +63,7 @@ class _CollectionFormState extends State<CollectionForm> {
           padding: const EdgeInsets.all(16),
           children: [
             DropdownButtonFormField<String>(
-              value: _producerId,
+              initialValue: _producerId,
               decoration: const InputDecoration(labelText: 'Producteur'),
               items: [
                 for (final p in widget.state.producers)
@@ -73,7 +73,7 @@ class _CollectionFormState extends State<CollectionForm> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _product,
+              initialValue: _product,
               decoration: const InputDecoration(labelText: 'Produit'),
               items: [for (final p in products.keys) DropdownMenuItem(value: p, child: Text(p))],
               onChanged: (v) => setState(() {

@@ -1,10 +1,17 @@
 import 'package:coop_agricole/main.dart';
 import 'package:coop_agricole/services/local_store.dart';
+import 'package:coop_agricole/models/wallet_operation.dart';
 import 'package:coop_agricole/services/wallet_gateway.dart';
 import 'package:coop_agricole/state/coop_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _NoopGateway implements WalletGateway {
+  @override
+  Future<void> verifyWallet({required String walletId, required String ownerName}) async {}
+
+  @override
+  Future<List<WalletOperation>> history(String walletId) async => [];
+
   @override
   Future<String> createWallet(
           {required String ownerName, required String phone}) async =>

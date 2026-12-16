@@ -93,7 +93,7 @@ void main() {
 
     await expectLater(
       gateway.createWallet(ownerName: 'Awa', phone: '+2290197000002'),
-      throwsA(isA<WalletApiException>().having((e) => e.message, 'message', contains('WALLET_API_KEY'))),
+      throwsA(isA<WalletApiException>().having((e) => e.message, 'message', contains('Clé API refusée'))),
     );
     client.close();
   });

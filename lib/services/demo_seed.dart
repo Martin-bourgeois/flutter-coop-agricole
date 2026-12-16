@@ -6,11 +6,13 @@ Future<void> seedDemoData(CoopState state) async {
     name: 'Awa Dossou',
     village: 'Djougou',
     phone: '+22901$suffix',
+    identityChecked: true,
   );
   final kossi = await state.addProducer(
     name: 'Kossi Kpédji',
     village: 'Natitingou',
     phone: '+22902$suffix',
+    identityChecked: true,
   );
 
   await state.addCollection(

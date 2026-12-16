@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/collection.dart';
+import '../models/producer.dart';
 import '../services/reconciliation.dart';
 import '../state/coop_state.dart';
 import 'collection_form.dart';
 import 'format.dart';
 import 'producer_form.dart';
+import 'statement_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.state});
@@ -188,16 +190,28 @@ class _ProducersTab extends StatelessWidget {
           leading: CircleAvatar(child: Text(p.name.isNotEmpty ? p.name[0].toUpperCase() : '?')),
           title: Text(p.name),
           subtitle: Text('${p.village} · ${p.phone}'),
-          trailing: Tooltip(
-            message: p.hasWallet ? 'Portefeuille actif' : 'Portefeuille créé à la prochaine synchronisation',
-            child: Icon(
-              p.hasWallet ? Icons.account_balance_wallet : Icons.cloud_upload_outlined,
-              color: p.hasWallet ? Colors.green : Colors.grey,
-            ),
-          ),
+          trailing: _WalletStatus(producer: p),
+          onTap: () => StatementSheet.show(context, state, p),
         );
       },
     );
+  }
+}
+
+/// État du producteur : portefeuille, contrôle d'identité, confirmation par la caisse
+class _WalletStatus extends StatelessWidget {
+  const _WalletStatus({required this.producer});
+
+  final Producer producer;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData icon, Color color, String message) = !producer.hasWallet
+        ? (Icons.cloud_upload_outlined, Colors.grey, 'Portefeuille créé à la prochaine synchronisation')
+        : !producer.identityVerified
+            ? (Icons.hourglass_top, Colors.orange, 'Identité à confirmer par la caisse')
+            : (Icons.account_balance_wallet, Colors.green, 'Portefeuille vérifié et actif');
+    return Tooltip(message: message, child: Icon(icon, color: color));
   }
 }
 

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/wallet_operation.dart';
+
 /// Erreur métier renvoyée par l'API (solde insuffisant, données invalides…).
 /// À la différence d'une coupure réseau, elle ne sera pas résolue en réessayant.
 class WalletApiException implements Exception {
@@ -18,6 +20,9 @@ abstract class WalletGateway {
   /// Crée un portefeuille et renvoie son identifiant.
   Future<String> createWallet({required String ownerName, required String phone});
 
+  /// Confirme le titulaire d'un portefeuille (vérification d'identité côté caisse).
+  Future<void> verifyWallet({required String walletId, required String ownerName});
+
   /// Transfère [amount] XOF et renvoie l'identifiant de la transaction.
   /// [idempotencyKey] garantit qu'un renvoi après coupure réseau ne paie pas deux fois.
   Future<String> transfer({
@@ -27,6 +32,9 @@ abstract class WalletGateway {
     required String idempotencyKey,
     String? reference,
   });
+
+  /// Relevé des opérations d'un portefeuille, la plus récente en premier.
+  Future<List<WalletOperation>> history(String walletId);
 }
 
 class HttpWalletGateway implements WalletGateway {
@@ -41,16 +49,30 @@ class HttpWalletGateway implements WalletGateway {
 
   static const _timeout = Duration(seconds: 15);
 
+  Map<String, String> get _headers => {'Content-Type': 'application/json', 'X-Api-Key': apiKey};
+
   @override
   Future<String> createWallet({required String ownerName, required String phone}) async {
     final response = await _client
         .post(
           Uri.parse('$baseUrl/wallets'),
-          headers: {'Content-Type': 'application/json', 'X-Api-Key': apiKey},
+          headers: _headers,
           body: jsonEncode({'ownerName': ownerName, 'phone': phone}),
         )
         .timeout(_timeout);
     return _idFrom(response);
+  }
+
+  @override
+  Future<void> verifyWallet({required String walletId, required String ownerName}) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/wallets/$walletId/verification'),
+          headers: _headers,
+          body: jsonEncode({'ownerName': ownerName}),
+        )
+        .timeout(_timeout);
+    _idFrom(response);
   }
 
   @override
@@ -64,11 +86,7 @@ class HttpWalletGateway implements WalletGateway {
     final response = await _client
         .post(
           Uri.parse('$baseUrl/transfers'),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Api-Key': apiKey,
-            'Idempotency-Key': idempotencyKey,
-          },
+          headers: {..._headers, 'Idempotency-Key': idempotencyKey},
           body: jsonEncode({
             'fromWalletId': fromWalletId,
             'toWalletId': toWalletId,
@@ -80,15 +98,34 @@ class HttpWalletGateway implements WalletGateway {
     return _idFrom(response);
   }
 
+  @override
+  Future<List<WalletOperation>> history(String walletId) async {
+    final response = await _client
+        .get(Uri.parse('$baseUrl/wallets/$walletId/transactions'), headers: _headers)
+        .timeout(_timeout);
+    final body = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) _throwFor(response, body);
+    return (jsonDecode(response.body) as List)
+        .map((e) => WalletOperation.fromApi(e as Map<String, dynamic>, walletId: walletId))
+        .toList();
+  }
+
+  Map<String, dynamic> _decode(http.Response response) =>
+      response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body) as Map<String, dynamic>;
+
   String _idFrom(http.Response response) {
-    final body = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body) as Map<String, dynamic>;
+    final body = _decode(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      return body['id'] as String;
+      return body['id'] as String? ?? '';
     }
+    _throwFor(response, body);
+  }
+
+  Never _throwFor(http.Response response, Map<String, dynamic> body) {
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw WalletApiException(
         response.statusCode,
-        'Clé API refusée par le serveur : vérifiez WALLET_API_KEY.',
+        'Clé API refusée par le serveur : vérifiez la clé de la caisse.',
       );
     }
     final message = body['message'];

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/collection.dart';
 import '../models/producer.dart';
+import '../models/wallet_operation.dart';
 import '../services/local_store.dart';
 import '../services/wallet_gateway.dart';
 
@@ -12,15 +13,21 @@ import '../services/wallet_gateway.dart';
 class SyncReport {
   SyncReport({
     this.walletsCreated = 0,
+    this.identitiesConfirmed = 0,
     this.paid = 0,
     this.failed = 0,
+    this.awaitingIdentity = 0,
     this.offline = false,
     this.configurationError,
   });
 
   int walletsCreated;
+  int identitiesConfirmed;
   int paid;
   int failed;
+
+  /// Collectes gardées en attente parce que le producteur n'a pas encore été contrôlé
+  int awaitingIdentity;
   String? configurationError;
 
   /// true si la synchronisation s'est arrêtée faute de réseau (rien n'est perdu)
@@ -33,7 +40,9 @@ class SyncReport {
     }
     final parts = <String>[
       if (walletsCreated > 0) '$walletsCreated portefeuille(s) créé(s)',
+      if (identitiesConfirmed > 0) '$identitiesConfirmed identité(s) confirmée(s)',
       if (paid > 0) '$paid paiement(s) effectué(s)',
+      if (awaitingIdentity > 0) '$awaitingIdentity paiement(s) attendent le contrôle d’identité',
       if (failed > 0) '$failed paiement(s) en échec',
       if (offline) 'connexion perdue en cours de route',
     ];
@@ -112,15 +121,19 @@ class CoopState extends ChangeNotifier {
       .where((c) => c.status == PaymentStatus.paid)
       .fold(0, (sum, c) => sum + c.amount);
 
-  Future<Producer> addProducer(
-      {required String name,
-      required String village,
-      required String phone}) async {
+  /// [identityChecked] : l'agent a contrôlé la pièce d'identité du producteur sur place.
+  Future<Producer> addProducer({
+    required String name,
+    required String village,
+    required String phone,
+    bool identityChecked = false,
+  }) async {
     final producer = Producer(
         id: _newId(),
         name: name.trim(),
         village: village.trim(),
-        phone: phone.trim());
+        phone: phone.trim(),
+        identityChecked: identityChecked);
     producers = [...producers, producer];
     await store.saveProducers(producers);
     notifyListeners();
@@ -175,6 +188,7 @@ class CoopState extends ChangeNotifier {
             'Configurez COOP_WALLET_ID pour autoriser les paiements.';
       } else {
         await _createMissingWallets(report);
+        if (!report.offline) await _confirmIdentities(report);
         if (!report.offline) await _payPendingCollections(report);
       }
     } finally {
@@ -203,17 +217,39 @@ class CoopState extends ChangeNotifier {
     }
   }
 
+  /// La caisse confirme le titulaire des producteurs contrôlés sur place. Un producteur
+  /// refusé par l'API reste non vérifié : ses collectes attendent, elles ne sont pas en échec.
+  Future<void> _confirmIdentities(SyncReport report) async {
+    for (final producer in producers.where(
+        (p) => p.hasWallet && p.identityChecked && !p.identityVerified)) {
+      try {
+        await gateway.verifyWallet(walletId: producer.walletId!, ownerName: producer.name);
+        producer.identityVerified = true;
+        report.identitiesConfirmed++;
+      } on WalletApiException {
+        continue;
+      } catch (_) {
+        report.offline = true;
+        return;
+      }
+    }
+  }
+
   Future<void> _payPendingCollections(SyncReport report) async {
     final pending =
         collections.where((c) => c.status == PaymentStatus.pending).toList();
     for (final collection in pending) {
       final producer = producerById(collection.producerId);
       if (producer?.walletId == null) continue;
+      if (!producer!.identityVerified) {
+        report.awaitingIdentity++;
+        continue;
+      }
 
       try {
         collection.transactionId = await gateway.transfer(
           fromWalletId: coopWalletId,
-          toWalletId: producer!.walletId!,
+          toWalletId: producer.walletId!,
           amount: collection.amount,
           idempotencyKey: 'collecte-${collection.id}',
           reference: '${collection.product} ${collection.quantityKg} kg',
@@ -233,6 +269,12 @@ class CoopState extends ChangeNotifier {
         return;
       }
     }
+  }
+
+  /// Relevé d'un producteur, lu sur l'API (inclut les remboursements)
+  Future<List<WalletOperation>> statementFor(Producer producer) async {
+    if (!producer.hasWallet) return [];
+    return gateway.history(producer.walletId!);
   }
 
   String _newId() =>

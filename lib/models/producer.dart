@@ -6,6 +6,8 @@ class Producer {
     required this.village,
     required this.phone,
     this.walletId,
+    this.identityChecked = false,
+    this.identityVerified = false,
   });
 
   final String id;
@@ -18,6 +20,12 @@ class Producer {
   /// Identifiant du portefeuille électronique, null tant qu'il n'est pas créé côté serveur.
   String? walletId;
 
+  /// L'agent a vu la pièce d'identité du producteur sur place (saisie de terrain).
+  final bool identityChecked;
+
+  /// La caisse a confirmé le titulaire auprès de l'API : le portefeuille peut recevoir un paiement.
+  bool identityVerified;
+
   bool get hasWallet => walletId != null;
 
   Map<String, dynamic> toJson() => {
@@ -26,6 +34,8 @@ class Producer {
         'village': village,
         'phone': phone,
         'walletId': walletId,
+        'identityChecked': identityChecked,
+        'identityVerified': identityVerified,
       };
 
   factory Producer.fromJson(Map<String, dynamic> json) => Producer(
@@ -34,5 +44,7 @@ class Producer {
         village: json['village'] as String,
         phone: json['phone'] as String,
         walletId: json['walletId'] as String?,
+        identityChecked: json['identityChecked'] as bool? ?? false,
+        identityVerified: json['identityVerified'] as bool? ?? false,
       );
 }

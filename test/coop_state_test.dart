@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:coop_agricole/models/collection.dart';
+import 'package:coop_agricole/models/wallet_operation.dart';
 import 'package:coop_agricole/services/local_store.dart';
 import 'package:coop_agricole/services/demo_seed.dart';
 import 'package:coop_agricole/services/wallet_gateway.dart';
@@ -23,6 +24,17 @@ class FakeGateway implements WalletGateway {
     return 'wallet-${++_seq}';
   }
 
+  final verifiedWallets = <String>{};
+
+  @override
+  Future<void> verifyWallet({required String walletId, required String ownerName}) async {
+    if (!online) throw const SocketException('hors ligne');
+    verifiedWallets.add(walletId);
+  }
+
+  @override
+  Future<List<WalletOperation>> history(String walletId) async => [];
+
   @override
   Future<String> transfer({
     required String fromWalletId,
@@ -32,6 +44,9 @@ class FakeGateway implements WalletGateway {
     String? reference,
   }) async {
     if (!online) throw const SocketException('hors ligne');
+    if (!verifiedWallets.contains(toWalletId)) {
+      throw WalletApiException(422, 'Le destinataire n’a pas d’identité vérifiée : paiement refusé');
+    }
     final existing = transfersByKey[idempotencyKey];
     if (existing != null) return existing; // même clé : pas de second paiement
     if (amount > coopBalance) {
@@ -57,7 +72,7 @@ void main() {
 
   test('le montant dû est arrondi au franc', () async {
     final p = await state.addProducer(
-        name: 'Koffi', village: 'Djougou', phone: '+2290197000001');
+        name: 'Koffi', village: 'Djougou', phone: '+2290197000001', identityChecked: true);
     final c = await state.addCollection(
         producerId: p.id, product: 'Maïs', quantityKg: 12.5, unitPrice: 175);
     expect(c.amount, 2188);
@@ -74,7 +89,7 @@ void main() {
 
   test('refuse une quantité nulle ou un producteur inconnu', () async {
     final p = await state.addProducer(
-        name: 'Koffi', village: 'Djougou', phone: '+2290197000001');
+        name: 'Koffi', village: 'Djougou', phone: '+2290197000001', identityChecked: true);
     expect(
         () => state.addCollection(
             producerId: p.id, product: 'Soja', quantityKg: 0, unitPrice: 300),
@@ -92,7 +107,7 @@ void main() {
       () async {
     gateway.online = false;
     final p = await state.addProducer(
-        name: 'Awa', village: 'Parakou', phone: '+2290197000002');
+        name: 'Awa', village: 'Parakou', phone: '+2290197000002', identityChecked: true);
     await state.addCollection(
         producerId: p.id, product: 'Soja', quantityKg: 100, unitPrice: 300);
 
@@ -107,7 +122,7 @@ void main() {
   test('au retour du réseau : crée le portefeuille puis paie le producteur',
       () async {
     final p = await state.addProducer(
-        name: 'Awa', village: 'Parakou', phone: '+2290197000002');
+        name: 'Awa', village: 'Parakou', phone: '+2290197000002', identityChecked: true);
     await state.addCollection(
         producerId: p.id, product: 'Soja', quantityKg: 100, unitPrice: 300);
 
@@ -151,7 +166,7 @@ void main() {
   test('une synchronisation rejouée ne paie jamais deux fois (idempotence)',
       () async {
     final p = await state.addProducer(
-        name: 'Awa', village: 'Parakou', phone: '+2290197000002');
+        name: 'Awa', village: 'Parakou', phone: '+2290197000002', identityChecked: true);
     final c = await state.addCollection(
         producerId: p.id, product: 'Maïs', quantityKg: 50, unitPrice: 200);
 
@@ -169,7 +184,7 @@ void main() {
       () async {
     gateway.coopBalance = 1000;
     final p = await state.addProducer(
-        name: 'Awa', village: 'Parakou', phone: '+2290197000002');
+        name: 'Awa', village: 'Parakou', phone: '+2290197000002', identityChecked: true);
     final c = await state.addCollection(
         producerId: p.id, product: 'Karité', quantityKg: 100, unitPrice: 200);
 
@@ -186,7 +201,7 @@ void main() {
 
   test('les données survivent à un redémarrage de l’application', () async {
     final p = await state.addProducer(
-        name: 'Awa', village: 'Parakou', phone: '+2290197000002');
+        name: 'Awa', village: 'Parakou', phone: '+2290197000002', identityChecked: true);
     await state.addCollection(
         producerId: p.id, product: 'Soja', quantityKg: 10, unitPrice: 300);
 
@@ -207,7 +222,7 @@ void main() {
       state.startAutoSync(interval: const Duration(seconds: 30));
       expect(state.autoSyncActive, isTrue);
 
-      state.addProducer(name: 'Adjoa', village: 'Djougou', phone: '+2290197000003');
+      state.addProducer(name: 'Adjoa', village: 'Djougou', phone: '+2290197000003', identityChecked: true);
       async.flushMicrotasks();
       state.addCollection(producerId: state.producers.single.id, product: 'Maïs', quantityKg: 50, unitPrice: 200);
       async.flushMicrotasks();
