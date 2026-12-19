@@ -31,6 +31,20 @@ class Collection {
   /// Montant dû au producteur, arrondi au franc (XOF n'a pas de centimes).
   int get amount => (quantityKg * unitPrice).round();
 
+  /// Copie avec les seuls champs de saisie modifiés ; identifiant, producteur, date et statut sont conservés.
+  Collection copyWith({String? product, double? quantityKg, int? unitPrice}) =>
+      Collection(
+        id: id,
+        producerId: producerId,
+        product: product ?? this.product,
+        quantityKg: quantityKg ?? this.quantityKg,
+        unitPrice: unitPrice ?? this.unitPrice,
+        collectedAt: collectedAt,
+        status: status,
+        transactionId: transactionId,
+        lastError: lastError,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'producerId': producerId,

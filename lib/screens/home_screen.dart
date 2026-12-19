@@ -159,6 +159,10 @@ class _CollectionsTab extends StatelessWidget {
                         '${c.lastError != null ? '\n${c.lastError}' : ''}',
                       ),
                       isThreeLine: c.lastError != null,
+                      onTap: c.status == PaymentStatus.pending
+                          ? () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => CollectionForm(state: state, collection: c)))
+                          : null,
                       trailing: c.status == PaymentStatus.failed
                           ? TextButton(onPressed: () => state.retry(c), child: const Text('Réessayer'))
                           : Text(formatXof(c.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
